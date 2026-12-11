@@ -187,11 +187,12 @@ class SimJamTest(Generic, EasyResource):
             ))
         return out
 
-    async def move(self, x_m: float, y_m: float, z_mm: float, theta: float, obstacles: list[Geometry], tries: int = 2) -> None:
+    async def move(self, x_m: float, y_m: float, z_mm: float, theta: float, obstacles: list[Geometry], tries: int = 2,
+                   ov: tuple[float, float, float] = (0.0, 0.0, -1.0)) -> None:
         """Move the gripper, pointing down, to a world pose along a roughly straight line.
         If no straight path plans, plan freely. The planner is randomised and now and then
         picks a path the sim arm can't finish, so a failed free move is tried again."""
-        dest = PoseInFrame(reference_frame="world", pose=Pose(x=x_m * 1000, y=y_m * 1000, z=z_mm, o_x=0, o_y=0, o_z=-1, theta=theta))
+        dest = PoseInFrame(reference_frame="world", pose=Pose(x=x_m * 1000, y=y_m * 1000, z=z_mm, o_x=ov[0], o_y=ov[1], o_z=ov[2], theta=theta))
         state = WorldState(obstacles=[GeometriesInFrame(reference_frame="world", geometries=obstacles)])
         straight = Constraints(linear_constraint=[LinearConstraint(line_tolerance_mm=LINE_TOL_MM, orientation_tolerance_degs=LINE_ORIENT_TOL_DEG)])
         try:
