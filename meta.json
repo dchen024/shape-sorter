@@ -10,7 +10,7 @@
       "api": "rdk:service:generic",
       "model": "hackathons:shape-sorter:simjam-test",
       "markdown_link": "README.md",
-      "short_description": "Resets the shape sorter (seedable scatter) and runs it once: pass when all four shapes are seated, with a score."
+      "short_description": "Shape sorter test: seeded reset, run until all four shapes are seated, with a score."
     }
   ],
   "entrypoint": "dist/main",
