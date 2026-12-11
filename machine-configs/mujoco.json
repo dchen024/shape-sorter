@@ -248,8 +248,8 @@
       "attributes": {
         "world": "sim-world",
         "asset": "ur5e",
-        "max_joint_deg_s": 60,
-        "max_joint_deg_s2": 120
+        "max_joint_deg_s": 120,
+        "max_joint_deg_s2": 240
       }
     },
     {

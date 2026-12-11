@@ -32,6 +32,7 @@ from viam.resource.base import ResourceBase
 from viam.resource.easy_resource import EasyResource
 from viam.resource.types import Model, ModelFamily
 from viam.services.generic import Generic
+from viam.proto.service.motion import Constraints, LinearConstraint
 from viam.services.motion import Motion
 from viam.utils import ValueTypes, struct_to_dict
 
@@ -40,12 +41,26 @@ from models import layout as L
 LOGGER = getLogger(__name__)
 
 MOTION = "rdk:service:motion/builtin"
-CARRY_MM = 250  # gripper height between pick and place
-APPROACH_MM = 100  # hover this far over a grasp before going straight down
-# The 2F-85's frame is its fingertips: they grip the top GRIP_DEPTH_MM of a piece, so
-# they stay above the board (20 mm) while the piece goes into its pocket.
-GRIP_DEPTH_MM = 15
-RELEASE_DROP_MM = 5  # let go with the piece this far over the table; it's already 15 mm into the pocket
+CARRY_MM = 150  # gripper height between pick and place: a held piece clears the board by ~80 mm
+APPROACH_MM = 50  # hover this far over a grasp before going straight down
+LIFT_MM = 50  # after letting go, rise this far before heading to the next piece
+# Straight-line moves: the gripper stays within this of the line from start to goal, so the
+# planner can't swing the arm the long way round. A move with no straight path falls back to free.
+LINE_TOL_MM = 40
+LINE_ORIENT_TOL_DEG = 30
+ALIGN_MM, ALIGN_DEG = 1.5, 1.5  # over the pocket, line the held piece up to within these
+ALIGN_STEPS = 4  # at most this many small turn/shift moves to get there
+MAX_ATTEMPTS = 3  # per piece: place, then re-pick and re-place a piece that didn't seat
+# Score per piece by the attempt that seated it (out of 25, so 4 pieces make 100).
+ATTEMPT_POINTS = {1: 25, 2: 15, 3: 10}
+# The 2F-85's frame (155.8 mm off the flange, as configured) is not quite its fingertips:
+# its `measure` DoCommand puts the open tips 4.5 mm lower (tcp_mm 160.3), and they reach up to
+# 13.2 mm further down as they close. So the gripper's frame goes GRIP_BELOW_TOP_MM under a
+# piece's top: the closed tips then hold roughly its top 10-15 mm.
+GRIP_BELOW_TOP_MM = 5
+# Let go with the piece's bottom this far over the table: 10 mm into its 20 mm pocket, which
+# keeps the closed fingertips about 15 mm over the board. Measured on the held piece, not assumed.
+RELEASE_BOTTOM_MM = 15
 LIFTED_M = 0.05  # a piece this far over its start after the lift is held
 JITTER_M = 0.02  # reset moves each spawn up to this far
 YAW_TOL_DEG = 8
@@ -162,10 +177,19 @@ class SimJamTest(Generic, EasyResource):
         return out
 
     async def move(self, x_m: float, y_m: float, z_mm: float, theta: float, obstacles: list[Geometry], tries: int = 2) -> None:
-        """Move the gripper, pointing down, to a world pose. The planner is randomised and
-        now and then picks a path the sim arm can't finish, so a failed move is tried again."""
+        """Move the gripper, pointing down, to a world pose along a roughly straight line.
+        If no straight path plans, plan freely. The planner is randomised and now and then
+        picks a path the sim arm can't finish, so a failed free move is tried again."""
         dest = PoseInFrame(reference_frame="world", pose=Pose(x=x_m * 1000, y=y_m * 1000, z=z_mm, o_x=0, o_y=0, o_z=-1, theta=theta))
         state = WorldState(obstacles=[GeometriesInFrame(reference_frame="world", geometries=obstacles)])
+        straight = Constraints(linear_constraint=[LinearConstraint(line_tolerance_mm=LINE_TOL_MM, orientation_tolerance_degs=LINE_ORIENT_TOL_DEG)])
+        try:
+            await self.motion.move(component_name=self.gripper_name, destination=dest, world_state=state, constraints=straight)
+            return
+        except Exception as e:
+            if "converge" in str(e):  # it planned but the arm got stuck: replanning won't help
+                raise
+            LOGGER.info("no straight path to (%.0f, %.0f, %.0f), planning freely: %s", x_m * 1000, y_m * 1000, z_mm, str(e)[:160])
         for attempt in range(tries):
             try:
                 await self.motion.move(component_name=self.gripper_name, destination=dest, world_state=state)
@@ -173,7 +197,7 @@ class SimJamTest(Generic, EasyResource):
             except Exception as e:
                 if attempt == tries - 1:
                     raise
-                LOGGER.info("move to (%.0f, %.0f, %.0f) failed, retrying: %s", x_m * 1000, y_m * 1000, z_mm, str(e)[:200])
+                LOGGER.info("move to (%.0f, %.0f, %.0f) failed, retrying: %s", x_m * 1000, y_m * 1000, z_mm, str(e)[:160])
 
     # ---- the task ----
 
@@ -181,13 +205,13 @@ class SimJamTest(Generic, EasyResource):
         """Grip `piece` by its top and lift it to carry height. Returns the wrist angle
         that held it, or None if no angle did. Checks the piece really rose, since
         the gripper can close on nothing and still report a grip."""
-        grip_mm = (p["z"] + L.BODY_H / 2) * 1000 - GRIP_DEPTH_MM
         for theta in grasp_thetas(piece, p["yaw"]):
+            grip_mm = (p["z"] + L.BODY_H / 2) * 1000 - GRIP_BELOW_TOP_MM
             await self.gripper.open()
             await self.move(p["x"], p["y"], grip_mm + APPROACH_MM, theta, others)
             await self.move(p["x"], p["y"], grip_mm, theta, others)
             await self.gripper.grab()
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(0.2)
             await self.move(p["x"], p["y"], CARRY_MM, theta, others)
             now = await self.pose(piece)
             if now["z"] > p["z"] + LIFTED_M:
@@ -198,33 +222,79 @@ class SimJamTest(Generic, EasyResource):
         return None
 
     async def pick_and_place(self, piece: str, target: str, poses: dict[str, dict]) -> dict:
-        """Pick `piece` by its top and put it over `target`'s pocket, turned to fit."""
+        """Pick `piece` by its top and lower it into `target`'s pocket, turned to fit."""
         others = self.obstacles(poses, skip=piece)
         theta = await self.grasp(piece, poses[piece], others)
         if theta is None:
             return {"held": False}
+        held = await self.pose(piece)
+        # Where the piece really hangs: its top's height over the gripper frame, at carry height.
+        top_over_frame_mm = (held["z"] + L.BODY_H / 2) * 1000 - CARRY_MM
 
+        # Carry it over the pocket and turn it to fit on the way (a wrist turn of +d turns the
+        # piece by -d). Then line the piece itself up, not the gripper: a piece can hang off
+        # centre in the fingers (the triangle is gripped corner-to-edge, so it shifts ~10 mm as
+        # they close) or slip a little. Turn first, then shift the gripper by the piece's error.
         tx, ty = L.POCKETS[target]
-        await self.move(tx, ty, CARRY_MM, theta, others)
-
-        # Turn the wrist until the piece lines up, measuring the held piece after each turn.
-        for _ in range(3):
-            yaw = (await self.pose(piece))["yaw"]
-            turn = turn_needed(target, yaw) if target == piece else 0.0
-            if abs(turn) < 1:
+        gx, gy = tx, ty
+        if target == piece:
+            theta -= turn_needed(target, held["yaw"])
+        await self.move(gx, gy, CARRY_MM, theta, others)
+        for _ in range(ALIGN_STEPS):
+            now = await self.pose(piece)
+            turn = turn_needed(target, now["yaw"]) if target == piece else 0.0
+            ex, ey = tx - now["x"], ty - now["y"]
+            if abs(turn) > ALIGN_DEG:
+                theta -= turn
+            elif math.hypot(ex, ey) * 1000 > ALIGN_MM:
+                gx, gy = gx + ex, gy + ey
+            else:
                 break
-            theta -= turn  # the piece turns opposite to theta (see the note at the top)
-            await self.move(tx, ty, CARRY_MM, theta, others)
+            await self.move(gx, gy, CARRY_MM, theta, others)
+        off_center_mm = math.hypot(tx - gx, ty - gy) * 1000  # how far the gripper sits off the pocket
 
-        release_mm = (L.SEAT_Z + L.BODY_H / 2) * 1000 + RELEASE_DROP_MM - GRIP_DEPTH_MM
+        release_mm = L.TABLE_TOP * 1000 + RELEASE_BOTTOM_MM + L.BODY_H * 1000 - top_over_frame_mm
+        stalled = False
         try:
-            await self.move(tx, ty, release_mm, theta, others, tries=1)
+            await self.move(gx, gy, release_mm, theta, others, tries=1)
         except Exception as e:  # stalled on the way down: let go where we are
+            stalled = True
             LOGGER.warning("%s: release descent stalled, letting go: %s", piece, str(e)[:200])
         await self.gripper.open()
-        await asyncio.sleep(0.5)  # let it settle
-        await self.move(tx, ty, CARRY_MM, theta, others)
-        return {"held": True}
+        await asyncio.sleep(0.3)  # let it settle
+        await self.move(gx, gy, release_mm + LIFT_MM, theta, others)
+        return {
+            "held": True,
+            "top_over_frame_mm": round(top_over_frame_mm, 1),
+            "held_off_center_mm": round(off_center_mm, 1),
+            "release_mm": round(release_mm, 1),
+            "release_stalled": stalled,
+        }
+
+    async def seat(self, piece: str) -> dict:
+        """Put `piece` in its pocket, checking after each try and re-picking it from wherever
+        it ended up (wedged, tilted, on the board) until it seats or MAX_ATTEMPTS run out."""
+        log = []
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            poses = {n: await self.pose(n) for n in L.PIECES}
+            if self.seated(piece, poses[piece]):
+                return {"seated": True, "attempts": attempt - 1, "log": log}
+            try:
+                r = await self.pick_and_place(piece, piece, poses)
+                entry = {k: v for k, v in r.items()}
+            except Exception as e:  # a plan that fails: note it, open up, try again
+                LOGGER.warning("%s attempt %d: %s", piece, attempt, e)
+                entry = {"error": type(e).__name__}
+                await self.gripper.open()
+            p = await self.pose(piece)
+            entry["seated"] = self.seated(piece, p)
+            if not entry["seated"]:
+                entry["after"] = {"height_mm": round(p["z"] * 1000, 1), "tilt_deg": round(p["tilt"], 1)}
+                LOGGER.info("%s attempt %d didn't seat (height %.1f mm, tilt %.1f deg); re-seating", piece, attempt, p["z"] * 1000, p["tilt"])
+            log.append(entry)
+            if entry["seated"]:
+                return {"seated": True, "attempts": attempt, "log": log}
+        return {"seated": False, "attempts": MAX_ATTEMPTS, "log": log}
 
     async def reset(self, command: Mapping[str, ValueTypes]) -> dict:
         await self.gripper.open()
@@ -252,34 +322,32 @@ class SimJamTest(Generic, EasyResource):
             jammed = not self.seated("cylinder", await self.pose("rectangle"))
             notes.append("toddler: rectangle didn't fit the round hole" if jammed else "toddler: rectangle fit the round hole?!")
 
-        failed_moves = []
+        results = {}
         for piece in L.PIECES:
-            poses = {n: await self.pose(n) for n in L.PIECES}
-            if self.seated(piece, poses[piece]):
-                continue
-            try:
-                r = await self.pick_and_place(piece, piece, poses)
-                if not r["held"]:
-                    failed_moves.append(f"{piece}: no grip lifted it")
-            except Exception as e:  # a plan that fails: note it, open up, go on
-                LOGGER.warning("%s: %s", piece, e)
-                failed_moves.append(f"{piece}: {type(e).__name__}")
-                await self.gripper.open()
+            results[piece] = await self.seat(piece)
 
         final = {n: await self.pose(n) for n in L.PIECES}
         in_place = [n for n in L.PIECES if self.seated(n, final[n])]
         passed = len(in_place) == len(L.PIECES)
         missing = [n for n in L.PIECES if n not in in_place]
+        attempts = {n: results[n]["attempts"] for n in L.PIECES}
+        score = sum(ATTEMPT_POINTS.get(max(attempts[n], 1), 0) for n in in_place)  # 0 attempts: it was already in
+        first_try = sum(1 for n in in_place if attempts[n] <= 1)
+        reseated = len(in_place) - first_try
         summary = (
-            f"all {len(L.PIECES)} pieces seated in their pockets"
+            f"all {len(L.PIECES)} pieces seated"
             if passed
             else f"{len(in_place)}/{len(L.PIECES)} seated; not seated: {', '.join(missing)}"
         )
+        summary += f" ({first_try} first try, {reseated} re-seated), score {score}/100"
         if notes:
             summary = f"{summary} ({'; '.join(notes)})"
         metrics = {
             "seated": len(in_place),
-            "failed_moves": failed_moves,
+            "score": score,
+            "first_try": first_try,
+            "attempts": attempts,
+            "attempt_log": {n: results[n]["log"] for n in L.PIECES},
             "pieces": {
                 n: {
                     "seated": n in in_place,

@@ -113,7 +113,7 @@ def config(mesh_base_url: str, module: str, mesh_version: str) -> dict:
             "api": "rdk:component:arm",
             "model": "viam-labs:mujoco-sim:arm",
             "frame": {"parent": "world"},
-            "attributes": {"world": "sim-world", "asset": "ur5e", "max_joint_deg_s": 60, "max_joint_deg_s2": 120},
+            "attributes": {"world": "sim-world", "asset": "ur5e", "max_joint_deg_s": 120, "max_joint_deg_s2": 240},
         },
         {
             "name": "pick-gripper",
