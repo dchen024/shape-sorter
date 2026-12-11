@@ -70,14 +70,15 @@ def quat_z(deg: float) -> list[float]:
     return [round(math.cos(h), 6), 0, 0, round(math.sin(h), 6)]
 
 
-def config(mesh_base_url: str, module: str) -> dict:
+def config(mesh_base_url: str, module: str, mesh_version: str) -> dict:
     namespace, name = module.split(":")
     base = mesh_base_url.rstrip("/")
+    v = f"?v={mesh_version}"  # the module caches each mesh URL: bump it when a mesh changes
     props = [
         {
             "name": p,
             "type": "mesh",
-            "mesh": f"{base}/{p}.stl",
+            "mesh": f"{base}/{p}.stl{v}",
             "position": [L.SPAWNS[p][0], L.SPAWNS[p][1], round(L.STAND_Z, 4)],
             "orientation_wxyz": quat_z(0),
             "mass": L.MASS,
@@ -104,7 +105,7 @@ def config(mesh_base_url: str, module: str) -> dict:
             "api": "rdk:component:generic",
             "model": "viam-labs:mujoco-sim:obstacle",
             "frame": {"parent": "world", "translation": {"x": round(cx * 1000, 2), "y": round(cy * 1000, 2), "z": round(L.TABLE_TOP * 1000, 2)}},
-            "attributes": {"world": "sim-world", "mesh": f"{base}/board-{p}.stl", "threshold": L.BOARD_THRESHOLD, "color": L.BOARD_COLOR},
+            "attributes": {"world": "sim-world", "mesh": f"{base}/board-{p}.stl{v}", "threshold": L.BOARD_THRESHOLD, "color": L.BOARD_COLOR},
         })
     components += [
         {
@@ -158,6 +159,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mesh-base-url", default="https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes")
     ap.add_argument("--module", default="hackathons:shape-sorter")
+    ap.add_argument("--mesh-version", default="3", help="bump whenever a mesh changes; the sim caches mesh URLs")
     args = ap.parse_args()
 
     (ROOT / "meshes").mkdir(exist_ok=True)
@@ -168,7 +170,7 @@ def main() -> None:
         print(f"{p:10s} piece {len(m.faces):4d} faces, extents mm {np.round(m.extents * 1000, 1)}")
 
     (ROOT / "machine-configs").mkdir(exist_ok=True)
-    cfg = config(args.mesh_base_url, args.module)
+    cfg = config(args.mesh_base_url, args.module, args.mesh_version)
     (ROOT / "machine-configs" / "mujoco.json").write_text(json.dumps(cfg, indent=2) + "\n")
     print(f"config: {len(cfg['components'])} components")
 

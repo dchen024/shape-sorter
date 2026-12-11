@@ -23,7 +23,7 @@
           {
             "name": "cylinder",
             "type": "mesh",
-            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/cylinder.stl",
+            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/cylinder.stl?v=3",
             "position": [
               0.58,
               -0.34,
@@ -47,7 +47,7 @@
           {
             "name": "rectangle",
             "type": "mesh",
-            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/rectangle.stl",
+            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/rectangle.stl?v=3",
             "position": [
               0.42,
               -0.34,
@@ -71,7 +71,7 @@
           {
             "name": "triangle",
             "type": "mesh",
-            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/triangle.stl",
+            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/triangle.stl?v=3",
             "position": [
               0.58,
               -0.18,
@@ -95,7 +95,7 @@
           {
             "name": "plus",
             "type": "mesh",
-            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/plus.stl",
+            "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/plus.stl?v=3",
             "position": [
               0.42,
               -0.18,
@@ -160,7 +160,7 @@
       },
       "attributes": {
         "world": "sim-world",
-        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-cylinder.stl",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-cylinder.stl?v=3",
         "threshold": 0.02,
         "color": [
           0.78,
@@ -183,7 +183,7 @@
       },
       "attributes": {
         "world": "sim-world",
-        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-rectangle.stl",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-rectangle.stl?v=3",
         "threshold": 0.02,
         "color": [
           0.78,
@@ -206,7 +206,7 @@
       },
       "attributes": {
         "world": "sim-world",
-        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-triangle.stl",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-triangle.stl?v=3",
         "threshold": 0.02,
         "color": [
           0.78,
@@ -229,7 +229,7 @@
       },
       "attributes": {
         "world": "sim-world",
-        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-plus.stl",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-plus.stl?v=3",
         "threshold": 0.02,
         "color": [
           0.78,
