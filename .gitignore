@@ -37,3 +37,7 @@ dist/
 *.env
 .env*
 viam.json
+
+# The README demo video (small, kept in the repo so the link works)
+!media/
+!media/demo.mp4
