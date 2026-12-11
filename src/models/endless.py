@@ -49,7 +49,8 @@ MAX_NUDGES_IN_A_ROW = 6  # this many nudges or rightings without a drop is a jam
 RIGHT_OFFSET_M = 0.010
 RIGHT_LIFT_MM = 200
 RIGHT_DROP_M = 0.025
-RIGHT_SPOT_CLEAR_M = 0.15  # a spot to stand it up needs this much room round it
+RIGHT_SPOT_CLEAR_M = 0.10  # another spot to stand it up needs this much room round it
+RIGHT_BODY_REACH_M = 0.20  # pointing sideways, the gripper body reaches this far behind the piece
 FIXABLE = {"cylinder": "lying", "plus": "lying", "rectangle": "on end"}  # the triangle lying down can't be gripped
 JAM_CHECKS = 3  # this many looks in a row with nothing pickable is a jam
 JAM_WAIT_S = 1.0  # between those looks, in case pieces are still sliding
@@ -263,15 +264,25 @@ class Endless(SimJamTest):
             await self.nudge(n, s, z_mm=top_mm - 20 + 17.7, direction=((cx - x) / d, (cy - y) / d), push_m=0.06)
         else:
             ax, ay = r["axis"]
+            # Which end goes up decides where the sideways gripper body ends up: behind the piece,
+            # along -sign*axis. Pick the side with fewer pieces in that strip.
+            def blockers(sign: float) -> int:
+                count = 0
+                for m, o in s.items():
+                    if m == n or o["where"] == "lost":
+                        continue
+                    dx, dy = o["pos"][0] - x, o["pos"][1] - y
+                    along = -(dx * ax + dy * ay) * sign
+                    across = abs(-dx * ay + dy * ax)
+                    count += 0.0 < along < RIGHT_BODY_REACH_M and across < 0.07
+                return count
+            sign = 1.0 if blockers(1.0) <= blockers(-1.0) else -1.0
             cxv, cyv = -ay, ax  # close the fingers across the piece, square to its axis
             theta = 180 - math.degrees(math.atan2(cyv, cxv))  # pointing down, the finger axis sits at 180 - theta
-            gx, gy = x + ax * RIGHT_OFFSET_M, y + ay * RIGHT_OFFSET_M  # toward the end that will swing up
+            gx, gy = x + sign * ax * RIGHT_OFFSET_M, y + sign * ay * RIGHT_OFFSET_M  # toward the end that swings up
             grip_mm = z * 1000  # its centre height: the parallel pads meet it at its widest
             poses = {m: await self.pose(m) for m in L.ENDLESS_PIECES}
             others = self.obstacles(poses, skip=n)
-            spot = self.free_spot(s, skip=n)
-            if spot is None:
-                raise RuntimeError("no free spot to stand it up")
             await self.gripper.open()
             await self.move(gx, gy, grip_mm + 80, theta, others)
             await self.move(gx, gy, grip_mm, theta, others)
@@ -281,17 +292,35 @@ class Endless(SimJamTest):
             if (await self.raw(n))["pos"][2] < z + 0.05:
                 await self.gripper.open()
                 return False
-            # Point the gripper along +axis, fingers still across: the gripped end swings up and
-            # the piece hangs upright (pointing sideways, theta 90 keeps the finger axis where it was).
-            ov = (ax, ay, 0.0)
-            sx, sy = spot
+            # Point the gripper along sign*axis (theta sign*90 keeps the fingers across the piece):
+            # the gripped end swings up and the piece hangs upright. Stand it where it lay, else in
+            # the roomiest free spot; if neither plans, put it back down where it was.
+            ov = (sign * ax, sign * ay, 0.0)
+            th = 90.0 * sign
             place_mm = (L.TABLE_TOP + RIGHT_DROP_M + L.BODY_H / 2 + RIGHT_OFFSET_M) * 1000
-            await self.move(sx, sy, RIGHT_LIFT_MM, 90, others, ov=ov)
-            await self.move(sx, sy, place_mm, 90, others, ov=ov)
+            spots = [(x, y)]
+            free = self.free_spot(s, skip=n)
+            if free:
+                spots.append(free)
+            placed = None
+            for sx, sy in spots:
+                try:
+                    await self.move(sx, sy, RIGHT_LIFT_MM, th, others, ov=ov)
+                    await self.move(sx, sy, place_mm, th, others, ov=ov)
+                    placed = (sx, sy)
+                    break
+                except Exception as e:
+                    LOGGER.info("right %s: can't stand it at (%.0f, %.0f): %s", n, sx * 1000, sy * 1000, str(e)[:160])
+            if placed is None:
+                await self.move(gx, gy, grip_mm + 5, theta, others)  # back down where it lay
+                await self.gripper.open()
+                await self.move(gx, gy, grip_mm + 80, theta, [])
+                return False
             await self.gripper.open()
             await asyncio.sleep(0.5)
-            await self.move(sx - ax * 0.06, sy - ay * 0.06, place_mm, 90, [], ov=ov)  # back the fingers out
-            await self.move(sx - ax * 0.06, sy - ay * 0.06, place_mm + 150, 90, [], ov=ov)
+            bx, by = placed[0] - sign * ax * 0.06, placed[1] - sign * ay * 0.06
+            await self.move(bx, by, place_mm, th, [], ov=ov)  # back the fingers out
+            await self.move(bx, by, place_mm + 150, th, [], ov=ov)
         await asyncio.sleep(0.5)
         return upright(kind, (await self.raw(n))["q"])
 
