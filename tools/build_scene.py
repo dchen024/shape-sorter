@@ -1,17 +1,17 @@
-"""Build the shape sorter's piece meshes and machine config from layout.py.
+"""Build the shape sorter's meshes and machine config from src/models/layout.py.
 
     uv run --with trimesh --with manifold3d --with scipy python tools/build_scene.py \
-        --mesh-base-url https://raw.githubusercontent.com/<owner>/<repo>/main/meshes \
-        --module hackathons:shape-sorter
+        --mesh-base-url https://raw.githubusercontent.com/<owner>/<repo>/main/meshes
 
-Writes meshes/<piece>.stl (meters, centered on the body) and
+Writes meshes/<piece>.stl (meters, centered on the body), meshes/board-<piece>.stl
+(each pocket's board tile, meters, origin at the tile's bottom center) and
 machine-configs/mujoco.json.
 """
 
 import argparse
 import json
-import sys
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -23,31 +23,44 @@ import layout as L  # noqa: E402  (src/models/layout.py, shared with run_task)
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def body(piece: str) -> trimesh.Trimesh:
-    h = L.BODY_H
+def union(parts: list[trimesh.Trimesh]) -> trimesh.Trimesh:
+    return trimesh.boolean.union(parts, engine="manifold")
+
+
+def outline(piece: str, grow: float, h: float, pocket: bool = False) -> trimesh.Trimesh:
+    """The piece's cross-section, grown by `grow` per side, as a prism of height h centered on z=0.
+    pocket: the cylinder's pocket is the octagon round it (straight edges split cleanly)."""
     if piece == "cylinder":
-        return trimesh.creation.cylinder(radius=L.CYL_D / 2, height=h, sections=48)
+        r = L.CYL_D / 2 + grow
+        if pocket:
+            return trimesh.creation.cylinder(radius=r / math.cos(math.pi / 8), height=h, sections=8)
+        return trimesh.creation.cylinder(radius=r, height=h, sections=64)
     if piece == "rectangle":
-        return trimesh.creation.box([L.RECT[0], L.RECT[1], h])
+        return trimesh.creation.box([L.RECT[0] + 2 * grow, L.RECT[1] + 2 * grow, h])
     if piece == "triangle":
-        R = L.TRI_SIDE / math.sqrt(3)  # circumradius; a vertex at +x
+        R = L.TRI_SIDE / math.sqrt(3) + 2 * grow  # circumradius grows twice the inradius
         pts = [(R * math.cos(a), R * math.sin(a), z) for a in (0, 2 * math.pi / 3, 4 * math.pi / 3) for z in (-h / 2, h / 2)]
         return trimesh.convex.convex_hull(np.array(pts))
     if piece == "plus":
-        return trimesh.boolean.union(
-            [trimesh.creation.box([L.PLUS_L, L.PLUS_W, h]), trimesh.creation.box([L.PLUS_W, L.PLUS_L, h])],
-            engine="manifold",
-        )
+        long_, wide = L.PLUS_L + 2 * grow, L.PLUS_W + 2 * grow
+        return union([trimesh.creation.box([long_, wide, h]), trimesh.creation.box([wide, long_, h])])
     raise ValueError(piece)
 
 
 def piece_mesh(piece: str) -> trimesh.Trimesh:
-    parts = [body(piece)]
-    for s in (-1, 1):
-        knob = trimesh.creation.box([L.KNOB_W, L.KNOB_W, L.KNOB_H])
-        knob.apply_translation([0, 0, s * (L.BODY_H / 2 + L.KNOB_H / 2)])
-        parts.append(knob)
-    mesh = trimesh.boolean.union(parts, engine="manifold")
+    """A plain prism of the piece's outline, BODY_H tall, centered on its body."""
+    mesh = outline(piece, 0.0, L.BODY_H)
+    assert mesh.is_watertight, piece
+    return mesh
+
+
+def tile_mesh(piece: str) -> trimesh.Trimesh:
+    """One board tile: a TILE square, BOARD_H thick, with the piece's pocket cut
+    through it. Origin: bottom center."""
+    slab = trimesh.creation.box([L.TILE, L.TILE, L.BOARD_H])
+    pocket = outline(piece, L.clearance(piece), L.BOARD_H + 0.002, pocket=True)
+    mesh = trimesh.boolean.difference([slab, pocket], engine="manifold")
+    mesh.apply_translation([0, 0, L.BOARD_H / 2])
     assert mesh.is_watertight, piece
     return mesh
 
@@ -59,11 +72,12 @@ def quat_z(deg: float) -> list[float]:
 
 def config(mesh_base_url: str, module: str) -> dict:
     namespace, name = module.split(":")
+    base = mesh_base_url.rstrip("/")
     props = [
         {
             "name": p,
             "type": "mesh",
-            "mesh": f"{mesh_base_url.rstrip('/')}/{p}.stl",
+            "mesh": f"{base}/{p}.stl",
             "position": [L.SPAWNS[p][0], L.SPAWNS[p][1], round(L.STAND_Z, 4)],
             "orientation_wxyz": quat_z(0),
             "mass": L.MASS,
@@ -83,22 +97,15 @@ def config(mesh_base_url: str, module: str) -> dict:
             "attributes": {"world": "sim-world", "color": [0.6, 0.6, 0.62]},
         },
     ]
-    wall_z_mm = round((L.TABLE_TOP + L.WALL_H / 2) * 1000, 1)
     for p in L.PIECES:
         cx, cy = L.POCKETS[p]
-        for i, w in enumerate(L.walls(p)):
-            components.append({
-                "name": f"pocket-{p}-{i}",
-                "api": "rdk:component:generic",
-                "model": "viam-labs:mujoco-sim:obstacle",
-                "frame": {
-                    "parent": "world",
-                    "translation": {"x": round((cx + w["x"]) * 1000, 2), "y": round((cy + w["y"]) * 1000, 2), "z": wall_z_mm},
-                    "orientation": {"type": "ov_degrees", "value": {"x": 0, "y": 0, "z": 1, "th": round(w["yaw_deg"], 3)}},
-                    "geometry": {"type": "box", "x": round(w["lx"] * 1000, 2), "y": round(w["ly"] * 1000, 2), "z": L.WALL_H * 1000},
-                },
-                "attributes": {"world": "sim-world", "color": [0.78, 0.66, 0.48]},  # wood
-            })
+        components.append({
+            "name": f"board-{p}",
+            "api": "rdk:component:generic",
+            "model": "viam-labs:mujoco-sim:obstacle",
+            "frame": {"parent": "world", "translation": {"x": round(cx * 1000, 2), "y": round(cy * 1000, 2), "z": round(L.TABLE_TOP * 1000, 2)}},
+            "attributes": {"world": "sim-world", "mesh": f"{base}/board-{p}.stl", "threshold": L.BOARD_THRESHOLD, "color": L.BOARD_COLOR},
+        })
     components += [
         {
             "name": "pick-arm",
@@ -111,7 +118,7 @@ def config(mesh_base_url: str, module: str) -> dict:
             "name": "pick-gripper",
             "api": "rdk:component:gripper",
             "model": "viam-labs:mujoco-sim:gripper",
-            "frame": {"parent": "pick-arm", "translation": {"x": 0, "y": 0, "z": 155.8}},
+            "frame": {"parent": "pick-arm", "translation": {"x": 0, "y": 0, "z": 155.8}},  # the 2F-85's fingertips
             "attributes": {"world": "sim-world", "mount": "pick-arm", "asset": "robotiq_2f85"},
         },
         {
@@ -157,13 +164,13 @@ def main() -> None:
     for p in L.PIECES:
         m = piece_mesh(p)
         m.export(ROOT / "meshes" / f"{p}.stl")
-        print(f"{p:10s} {len(m.faces):4d} faces  extents mm {np.round(m.extents * 1000, 1)}  volume cm3 {m.volume * 1e6:.1f}")
+        tile_mesh(p).export(ROOT / "meshes" / f"board-{p}.stl")
+        print(f"{p:10s} piece {len(m.faces):4d} faces, extents mm {np.round(m.extents * 1000, 1)}")
 
     (ROOT / "machine-configs").mkdir(exist_ok=True)
     cfg = config(args.mesh_base_url, args.module)
     (ROOT / "machine-configs" / "mujoco.json").write_text(json.dumps(cfg, indent=2) + "\n")
-    walls = sum(1 for c in cfg["components"] if c["name"].startswith("pocket-"))
-    print(f"config: {len(cfg['components'])} components ({walls} pocket walls)")
+    print(f"config: {len(cfg['components'])} components")
 
 
 if __name__ == "__main__":

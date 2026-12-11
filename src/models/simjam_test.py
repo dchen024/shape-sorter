@@ -1,9 +1,9 @@
 """The simjam-test service for the shape sorter.
 
-A UR5e with a Robotiq 2F-85 puts four knobbed pieces (cylinder, rectangle,
-triangle, plus) into their matching pockets on a board. Each piece only fits
-its own pocket, and only at the right yaw, so a wrong pocket or a wrong turn
-leaves it sitting on the walls: the test can fail for real.
+A UR5e with a Robotiq 2F-85 puts four plain prisms (cylinder, rectangle,
+triangle, plus) into their matching pockets on a square board. Each piece only
+fits its own pocket, and only at the right yaw, so a wrong pocket or a wrong
+turn leaves it sitting on top of the board: the test can fail for real.
 
     {"command": "reset"}                   -> scatter the pieces (random yaw and position), {"reset": true, "seed": n}
     {"command": "reset", "seed": 7}        -> the same scatter as any other reset with seed 7
@@ -42,12 +42,36 @@ LOGGER = getLogger(__name__)
 MOTION = "rdk:service:motion/builtin"
 CARRY_MM = 250  # gripper height between pick and place
 APPROACH_MM = 100  # hover this far over a grasp before going straight down
-# Gripper height over the knob's center when grasping. The 2F-85's frame is its
-# fingertip point; +2 mm keeps the pads off the body's top face. Tune on the machine.
-GRASP_DZ_MM = 2
-RELEASE_DROP_MM = 3  # let go this far over the seated height
+# The 2F-85's frame is its fingertips: they grip the top GRIP_DEPTH_MM of a piece, so
+# they stay above the board (20 mm) while the piece goes into its pocket.
+GRIP_DEPTH_MM = 15
+RELEASE_DROP_MM = 5  # let go with the piece this far over the table; it's already 15 mm into the pocket
+LIFTED_M = 0.05  # a piece this far over its start after the lift is held
 JITTER_M = 0.02  # reset moves each spawn up to this far
 YAW_TOL_DEG = 8
+# With the gripper pointing straight down (orientation vector 0,0,-1), Viam puts the
+# gripper's x axis (its finger axis) at world angle 180 - theta. So a turn of the wrist by
+# +d turns a held piece by -d.
+
+# For each shape, the finger axis (a line, so mod 180) that grips it, relative to its yaw,
+# and how often that repeats: across the rectangle's 40 mm side, along a plus arm, and for
+# the triangle square to an edge (one pad flat on it, the other on the opposite corner).
+GRIP_AXIS = {"cylinder": (0.0, 180.0), "rectangle": (90.0, 180.0), "triangle": (0.0, 60.0), "plus": (0.0, 90.0)}
+# A second wrist angle to try if a grasp doesn't lift the piece (in case the axis is off).
+GRIP_FALLBACK = {"cylinder": None, "rectangle": 90.0, "triangle": 30.0, "plus": 45.0}
+
+
+def grasp_thetas(piece: str, yaw: float) -> list[float]:
+    """Wrist angles (deg) that put the finger axis where `piece` can be gripped, nearest
+    neutral first. The finger axis sits at world angle 180 - theta."""
+    offset, period = GRIP_AXIS[piece]
+    theta = (180 - (yaw + offset)) % period
+    if theta > period / 2:
+        theta -= period
+    out = [theta]
+    if GRIP_FALLBACK[piece] is not None:
+        out.append(wrap180(theta + GRIP_FALLBACK[piece]))
+    return out
 
 
 def yaw_of(q: Sequence[float]) -> float:
@@ -88,7 +112,6 @@ class SimJamTest(Generic, EasyResource):
     gripper_name: str
     motion: Motion
     last_result: Optional[dict] = None
-    turn_sign: int = -1  # gripper theta vs piece yaw; learned on the first turn
 
     @classmethod
     def new(cls, config: ComponentConfig, dependencies: Mapping[ResourceName, ResourceBase]) -> Self:
@@ -120,7 +143,7 @@ class SimJamTest(Generic, EasyResource):
         px, py = L.POCKETS[piece]
         return (
             math.dist((p["x"], p["y"]), (px, py)) < 0.012
-            and p["z"] < L.STAND_Z + 0.004
+            and p["z"] < L.SEAT_Z + 0.004
             and p["tilt"] < 6
             and L.yaw_error_deg(p["yaw"], 0.0, L.SYMMETRY[piece]) < YAW_TOL_DEG
         )
@@ -138,49 +161,66 @@ class SimJamTest(Generic, EasyResource):
             ))
         return out
 
-    async def move(self, x_m: float, y_m: float, z_mm: float, theta: float, obstacles: list[Geometry]) -> None:
+    async def move(self, x_m: float, y_m: float, z_mm: float, theta: float, obstacles: list[Geometry], tries: int = 2) -> None:
+        """Move the gripper, pointing down, to a world pose. The planner is randomised and
+        now and then picks a path the sim arm can't finish, so a failed move is tried again."""
         dest = PoseInFrame(reference_frame="world", pose=Pose(x=x_m * 1000, y=y_m * 1000, z=z_mm, o_x=0, o_y=0, o_z=-1, theta=theta))
         state = WorldState(obstacles=[GeometriesInFrame(reference_frame="world", geometries=obstacles)])
-        await self.motion.move(component_name=self.gripper_name, destination=dest, world_state=state)
+        for attempt in range(tries):
+            try:
+                await self.motion.move(component_name=self.gripper_name, destination=dest, world_state=state)
+                return
+            except Exception as e:
+                if attempt == tries - 1:
+                    raise
+                LOGGER.info("move to (%.0f, %.0f, %.0f) failed, retrying: %s", x_m * 1000, y_m * 1000, z_mm, str(e)[:200])
 
     # ---- the task ----
 
-    async def pick_and_place(self, piece: str, target: str, poses: dict[str, dict]) -> dict:
-        """Pick `piece` by its top knob and put it over `target`'s pocket, turned to fit."""
-        p = poses[piece]
-        others = self.obstacles(poses, skip=piece)
-        knob_z_mm = (p["z"] + L.BODY_H / 2 + L.KNOB_H / 2) * 1000
-        theta = p["yaw"]  # square knob: line the fingers up with its faces
+    async def grasp(self, piece: str, p: dict, others: list[Geometry]) -> Optional[float]:
+        """Grip `piece` by its top and lift it to carry height. Returns the wrist angle
+        that held it, or None if no angle did. Checks the piece really rose, since
+        the gripper can close on nothing and still report a grip."""
+        grip_mm = (p["z"] + L.BODY_H / 2) * 1000 - GRIP_DEPTH_MM
+        for theta in grasp_thetas(piece, p["yaw"]):
+            await self.gripper.open()
+            await self.move(p["x"], p["y"], grip_mm + APPROACH_MM, theta, others)
+            await self.move(p["x"], p["y"], grip_mm, theta, others)
+            await self.gripper.grab()
+            await asyncio.sleep(0.3)
+            await self.move(p["x"], p["y"], CARRY_MM, theta, others)
+            now = await self.pose(piece)
+            if now["z"] > p["z"] + LIFTED_M:
+                return theta
+            LOGGER.info("%s: grip at theta %.1f didn't lift it", piece, theta)
+            await self.gripper.open()
+            p = now  # it may have been nudged
+        return None
 
-        await self.gripper.open()
-        await self.move(p["x"], p["y"], knob_z_mm + APPROACH_MM, theta, others)
-        await self.move(p["x"], p["y"], knob_z_mm + GRASP_DZ_MM, theta, others)
-        held = await self.gripper.grab()
-        await asyncio.sleep(0.3)
-        await self.move(p["x"], p["y"], CARRY_MM, theta, others)
-        if not held:
+    async def pick_and_place(self, piece: str, target: str, poses: dict[str, dict]) -> dict:
+        """Pick `piece` by its top and put it over `target`'s pocket, turned to fit."""
+        others = self.obstacles(poses, skip=piece)
+        theta = await self.grasp(piece, poses[piece], others)
+        if theta is None:
             return {"held": False}
 
         tx, ty = L.POCKETS[target]
         await self.move(tx, ty, CARRY_MM, theta, others)
 
-        # Turn the wrist until the piece lines up. The sign between gripper theta and
-        # world yaw depends on the orientation convention, so check it after the first turn.
-        yaw = (await self.pose(piece))["yaw"]
+        # Turn the wrist until the piece lines up, measuring the held piece after each turn.
         for _ in range(3):
+            yaw = (await self.pose(piece))["yaw"]
             turn = turn_needed(target, yaw) if target == piece else 0.0
             if abs(turn) < 1:
                 break
-            theta += self.turn_sign * turn
+            theta -= turn  # the piece turns opposite to theta (see the note at the top)
             await self.move(tx, ty, CARRY_MM, theta, others)
-            new_yaw = (await self.pose(piece))["yaw"]
-            if abs(turn_needed(target, new_yaw)) > abs(turn):  # turned the wrong way
-                self.turn_sign = -self.turn_sign
-                LOGGER.info("learned turn_sign=%d", self.turn_sign)
-            yaw = new_yaw
 
-        seated_knob_mm = (L.STAND_Z + L.BODY_H / 2 + L.KNOB_H / 2) * 1000
-        await self.move(tx, ty, seated_knob_mm + GRASP_DZ_MM + RELEASE_DROP_MM, theta, others)
+        release_mm = (L.SEAT_Z + L.BODY_H / 2) * 1000 + RELEASE_DROP_MM - GRIP_DEPTH_MM
+        try:
+            await self.move(tx, ty, release_mm, theta, others, tries=1)
+        except Exception as e:  # stalled on the way down: let go where we are
+            LOGGER.warning("%s: release descent stalled, letting go: %s", piece, str(e)[:200])
         await self.gripper.open()
         await asyncio.sleep(0.5)  # let it settle
         await self.move(tx, ty, CARRY_MM, theta, others)
@@ -220,7 +260,7 @@ class SimJamTest(Generic, EasyResource):
             try:
                 r = await self.pick_and_place(piece, piece, poses)
                 if not r["held"]:
-                    failed_moves.append(f"{piece}: grab missed")
+                    failed_moves.append(f"{piece}: no grip lifted it")
             except Exception as e:  # a plan that fails: note it, open up, go on
                 LOGGER.warning("%s: %s", piece, e)
                 failed_moves.append(f"{piece}: {type(e).__name__}")
@@ -246,6 +286,7 @@ class SimJamTest(Generic, EasyResource):
                     "off_center_mm": round(math.dist((final[n]["x"], final[n]["y"]), L.POCKETS[n]) * 1000, 1),
                     "yaw_error_deg": round(L.yaw_error_deg(final[n]["yaw"], 0.0, L.SYMMETRY[n]), 1),
                     "height_mm": round(final[n]["z"] * 1000, 1),
+                    "tilt_deg": round(final[n]["tilt"], 1),
                 }
                 for n in L.PIECES
             },

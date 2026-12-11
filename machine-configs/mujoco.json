@@ -27,7 +27,7 @@
             "position": [
               0.58,
               -0.34,
-              0.032
+              0.025
             ],
             "orientation_wxyz": [
               1.0,
@@ -51,7 +51,7 @@
             "position": [
               0.42,
               -0.34,
-              0.032
+              0.025
             ],
             "orientation_wxyz": [
               1.0,
@@ -75,7 +75,7 @@
             "position": [
               0.58,
               -0.18,
-              0.032
+              0.025
             ],
             "orientation_wxyz": [
               1.0,
@@ -99,7 +99,7 @@
             "position": [
               0.42,
               -0.18,
-              0.032
+              0.025
             ],
             "orientation_wxyz": [
               1.0,
@@ -147,178 +147,21 @@
       }
     },
     {
-      "name": "pocket-cylinder-0",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 452.0,
-          "y": 180.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-cylinder-1",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 442.63,
-          "y": 202.63,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 45.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-cylinder-2",
+      "name": "board-cylinder",
       "api": "rdk:component:generic",
       "model": "viam-labs:mujoco-sim:obstacle",
       "frame": {
         "parent": "world",
         "translation": {
           "x": 420.0,
-          "y": 212.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 90.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-cylinder-3",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 397.37,
-          "y": 202.63,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 135.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-cylinder-4",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 388.0,
           "y": 180.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 180.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
+          "z": 5.0
         }
       },
       "attributes": {
         "world": "sim-world",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-cylinder.stl",
+        "threshold": 0.02,
         "color": [
           0.78,
           0.66,
@@ -327,34 +170,21 @@
       }
     },
     {
-      "name": "pocket-cylinder-5",
+      "name": "board-rectangle",
       "api": "rdk:component:generic",
       "model": "viam-labs:mujoco-sim:obstacle",
       "frame": {
         "parent": "world",
         "translation": {
-          "x": 397.37,
-          "y": 157.37,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 225.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
+          "x": 580.0,
+          "y": 180.0,
+          "z": 5.0
         }
       },
       "attributes": {
         "world": "sim-world",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-rectangle.stl",
+        "threshold": 0.02,
         "color": [
           0.78,
           0.66,
@@ -363,286 +193,21 @@
       }
     },
     {
-      "name": "pocket-cylinder-6",
+      "name": "board-triangle",
       "api": "rdk:component:generic",
       "model": "viam-labs:mujoco-sim:obstacle",
       "frame": {
         "parent": "world",
         "translation": {
           "x": 420.0,
-          "y": 148.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 270.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-cylinder-7",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 442.63,
-          "y": 157.37,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 315.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 28.99,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-rectangle-0",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 533.0,
-          "y": 180.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 60.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-rectangle-1",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 580.0,
-          "y": 153.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 88.0,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-rectangle-2",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 627.0,
-          "y": 180.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 60.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-rectangle-3",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 580.0,
-          "y": 207.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 88.0,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-triangle-0",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 433.6,
-          "y": 363.56,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 60
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 104.64,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-triangle-1",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 392.79,
           "y": 340.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 180
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 104.64,
-          "z": 30.0
+          "z": 5.0
         }
       },
       "attributes": {
         "world": "sim-world",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-triangle.stl",
+        "threshold": 0.02,
         "color": [
           0.78,
           0.66,
@@ -651,466 +216,21 @@
       }
     },
     {
-      "name": "pocket-triangle-2",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 433.6,
-          "y": 316.44,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 300
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 104.64,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-0",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 628.0,
-          "y": 340.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 47.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-1",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 611.25,
-          "y": 319.5,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-2",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 611.25,
-          "y": 360.5,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 0.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-3",
+      "name": "board-plus",
       "api": "rdk:component:generic",
       "model": "viam-labs:mujoco-sim:obstacle",
       "frame": {
         "parent": "world",
         "translation": {
           "x": 580.0,
-          "y": 388.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 90.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 47.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-4",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 600.5,
-          "y": 371.25,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 90.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-5",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 559.5,
-          "y": 371.25,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 90.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-6",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 532.0,
           "y": 340.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 180.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 47.0,
-          "z": 30.0
+          "z": 5.0
         }
       },
       "attributes": {
         "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-7",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 548.75,
-          "y": 360.5,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 180.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-8",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 548.75,
-          "y": 319.5,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 180.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-9",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 580.0,
-          "y": 292.0,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 270.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 6.0,
-          "y": 47.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-10",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 559.5,
-          "y": 308.75,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 270.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
-        "color": [
-          0.78,
-          0.66,
-          0.48
-        ]
-      }
-    },
-    {
-      "name": "pocket-plus-11",
-      "api": "rdk:component:generic",
-      "model": "viam-labs:mujoco-sim:obstacle",
-      "frame": {
-        "parent": "world",
-        "translation": {
-          "x": 600.5,
-          "y": 308.75,
-          "z": 20.0
-        },
-        "orientation": {
-          "type": "ov_degrees",
-          "value": {
-            "x": 0,
-            "y": 0,
-            "z": 1,
-            "th": 270.0
-          }
-        },
-        "geometry": {
-          "type": "box",
-          "x": 27.5,
-          "y": 6.0,
-          "z": 30.0
-        }
-      },
-      "attributes": {
-        "world": "sim-world",
+        "mesh": "https://raw.githubusercontent.com/dchen024/shape-sorter/main/meshes/board-plus.stl",
+        "threshold": 0.02,
         "color": [
           0.78,
           0.66,
