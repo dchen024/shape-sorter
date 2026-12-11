@@ -110,6 +110,19 @@ def config_endless(mesh_base_url: str, module: str, mesh_version: str) -> dict:
             "position": [x, y, round(L.STAND_Z, 4)], "orientation_wxyz": quat_z(rng.uniform(-180, 180)),
             "mass": L.MASS, "color": L.COLORS[kind], "static_friction": L.PIECE_FRICTION_ENDLESS, "threshold": 0.05,
         })
+    for name in L.TALLY:  # scoreboard tiles, waiting off the table
+        kind, i = name.split("-")[1], int(name.split("-")[2])
+        props.append({
+            "name": name, "type": "cube", "size": 1, "scale": list(L.SCORE_TILE),
+            "position": [round(v, 4) for v in L.tally_bank(kind, i)], "orientation_wxyz": [1, 0, 0, 0],
+            "mass": 0.01, "color": L.COLORS[kind], "static_friction": 1.0,
+        })
+    for kind in L.PIECES:  # a small model of each shape at the head of its row
+        props.append({
+            "name": f"label-{kind}", "type": "mesh", "mesh": f"{base}/{kind}.stl{v}", "scale": L.SCORE_LABEL_SCALE,
+            "position": [L.SCORE_LABEL_X, L.SCORE_ROWS[kind], round(L.TABLE_TOP + L.BODY_H * L.SCORE_LABEL_SCALE / 2 + 0.001, 4)],
+            "orientation_wxyz": [1, 0, 0, 0], "mass": 0.02, "color": L.COLORS[kind], "fixed": True,
+        })
     keep = [c for c in cfg["components"] if not c["name"].startswith("board-") and c["name"] != "sim-world"]
     comps = [{"name": "sim-world", "api": "rdk:component:generic", "model": "viam-labs:mujoco-sim:world", "attributes": {"props": props}}]
     comps += [c for c in keep if c["name"] == "table"]
@@ -136,7 +149,7 @@ def config_endless(mesh_base_url: str, module: str, mesh_version: str) -> dict:
     comps.append(box_obstacle("guard-front", ((x0 + x1) / 2, y0 - L.GUARD_T / 2, gz), (x1 - x0 + 2 * L.GUARD_T, L.GUARD_T, L.GUARD_H), [0.55, 0.62, 0.75]))
     comps += [c for c in keep if c["name"] != "table"]
     cam = next(c for c in comps if c["name"] == "scene-cam")
-    cam["attributes"]["target"] = [0.5, 0.0, 0.12]
+    cam["attributes"]["target"] = [0.5, -0.1, 0.12]  # take in the scoreboard in front of the tray too
     cfg["components"] = comps
     for svc in cfg["services"]:
         if svc["name"] == "simjam-test":

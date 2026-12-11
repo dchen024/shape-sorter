@@ -96,7 +96,7 @@ RAMP_X = (0.28, 0.72)
 RAMP_LOW_Y = 0.04  # the ramp meets the table here
 RAMP_HIGH_Y = 0.46  # past the back row of pockets
 RAMP_T = 0.010
-TRAY = (0.28, 0.72, -0.42, RAMP_LOW_Y)  # x0, x1, y0, y1 inside the guards
+TRAY = (0.20, 0.80, -0.42, RAMP_LOW_Y)  # x0, x1, y0, y1 inside the guards: wider than the ramp, so the open gripper clears them
 GUARD_H = 0.060
 GUARD_T = 0.010
 RAIL_H = 0.060  # side rails along the ramp, this tall over its surface
@@ -114,8 +114,34 @@ ENDLESS_BOARD_TOP = ENDLESS_BOARD_BOTTOM + BOARD_H
 LEG_W = 0.020
 LEGS = [(x, y) for x in (0.34, 0.66) for y in (0.10, 0.42)]  # the board's corners, outside the lanes
 
-# Starting spots in the tray, clear of where the lanes deliver pieces (y ~ -0.05).
-ENDLESS_SPAWNS = [(x, y) for y in (-0.20, -0.33) for x in (0.32, 0.44, 0.56, 0.68)]
+# Starting spots in the tray, clear of where the lanes deliver pieces (y ~ -0.05) and
+# 100 mm from the side guards.
+ENDLESS_SPAWNS = [(x, y) for y in (-0.20, -0.33) for x in (0.30, 0.43, 0.57, 0.70)]
+
+# Each piece's footprint (x, y at yaw 0) and the radius it sweeps, for the planner and nudging.
+FOOTPRINT = {"cylinder": (CYL_D, CYL_D), "rectangle": RECT, "triangle": (TRI_SIDE * 3 ** 0.5 / 2, TRI_SIDE), "plus": (PLUS_L, PLUS_L)}
+RADIUS = {"cylinder": CYL_D / 2, "rectangle": (RECT[0] ** 2 + RECT[1] ** 2) ** 0.5 / 2, "triangle": TRI_SIDE / 3 ** 0.5, "plus": PLUS_L / 2}
+
+# The scoreboard: one row of tally tiles per shape on the table in front of the tray (nearest
+# the scene camera), each row led by a small fixed model of its shape. A scored drop slides the
+# next tile into its row; until then the tiles wait off the table.
+SCORE_MAX = 10  # tiles per row
+SCORE_TILE = (0.018, 0.018, 0.008)
+SCORE_PITCH = 0.024
+SCORE_X0 = 0.31  # the first tile; the shape model sits before it
+SCORE_LABEL_X = 0.265
+SCORE_LABEL_SCALE = 0.4
+SCORE_ROWS = {"cylinder": -0.475, "rectangle": -0.515, "triangle": -0.555, "plus": -0.595}
+TALLY = [f"tally-{kind}-{i}" for kind in PIECES for i in range(SCORE_MAX)]
+
+
+def tally_bank(kind: str, i: int) -> tuple[float, float, float]:
+    """Where an unscored tile waits: on the floor, off the table and out of the camera's view."""
+    return (-0.40 - 0.03 * i, 1.0 + 0.05 * PIECES.index(kind), SCORE_TILE[2] / 2 + 0.001)
+
+
+def tally_slot(kind: str, i: int) -> tuple[float, float, float]:
+    return (SCORE_X0 + SCORE_PITCH * i, SCORE_ROWS[kind], TABLE_TOP + SCORE_TILE[2] / 2 + 0.001)
 
 
 def kind_of(piece: str) -> str:
