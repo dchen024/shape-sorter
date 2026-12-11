@@ -1,14 +1,14 @@
 {
   "$schema": "https://dl.viam.dev/module.schema.json",
-  "module_id": "hackathons:simjam-template",
+  "module_id": "hackathons:shape-sorter",
   "visibility": "public",
-  "url": "https://github.com/viam-devrel/simjam-module-template",
+  "url": "https://github.com/dchen024/shape-sorter",
   "description": "TODO: one sentence on what your simulation does.",
   "markdown_link": "README.md",
   "models": [
     {
       "api": "rdk:service:generic",
-      "model": "hackathons:simjam-template:simjam-test",
+      "model": "hackathons:shape-sorter:simjam-test",
       "markdown_link": "README.md",
       "short_description": "Resets the scene and runs the task once."
     }

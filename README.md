@@ -7,7 +7,7 @@ TODO: two or three sentences. What is the scene, what does the robot do, and
 what does a passing run look like?
 
 - Simulator: TODO MuJoCo on a laptop | MuJoCo in the cloud | Isaac Sim in the cloud
-- Module: `hackathons:simjam-template`
+- Module: `hackathons:shape-sorter`
 - Team: TODO
 - Video: TODO
 
