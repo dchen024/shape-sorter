@@ -10,7 +10,7 @@ sitting flat in the right hole.
 - Simulator: MuJoCo in the cloud (also runs on a laptop)
 - Module: `hackathons:shape-sorter`
 - Team: TODO
-- Video: TODO
+- Video: [30-second demo (1.9x speed): all four shapes seated on the first try, score 100](https://github.com/dchen024/shape-sorter/blob/main/media/demo.mp4)
 
 ## Run it
 
