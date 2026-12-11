@@ -11,6 +11,12 @@
       "model": "hackathons:shape-sorter:simjam-test",
       "markdown_link": "README.md",
       "short_description": "Shape sorter test: seeded reset, run until all four shapes are seated, with a score."
+    },
+    {
+      "api": "rdk:service:generic",
+      "model": "hackathons:shape-sorter:endless",
+      "markdown_link": "README.md",
+      "short_description": "Endless shape sorter: pieces drop through, slide back down a ramp; points until it jams."
     }
   ],
   "entrypoint": "dist/main",

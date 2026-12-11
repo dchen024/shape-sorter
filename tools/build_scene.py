@@ -65,6 +65,85 @@ def tile_mesh(piece: str) -> trimesh.Trimesh:
     return mesh
 
 
+def slab(x0: float, x1: float, top_at, depth: float) -> trimesh.Trimesh:
+    """A convex slab over x0..x1 that follows the ramp from RAMP_LOW_Y to RAMP_HIGH_Y:
+    its top at top_at(y), `depth` thick. In world coordinates, so its frame needs no rotation."""
+    pts = [(x, y, z) for x in (x0, x1) for y in (L.RAMP_LOW_Y, L.RAMP_HIGH_Y) for z in (top_at(y), top_at(y) - depth)]
+    return trimesh.convex.convex_hull(np.array(pts))
+
+
+def endless_meshes() -> dict[str, trimesh.Trimesh]:
+    x0, x1 = L.RAMP_X
+    rail = lambda y: L.ramp_z(y) + L.RAIL_H  # noqa: E731
+    return {
+        "ramp": slab(x0, x1, L.ramp_z, L.RAMP_T),
+        "rail-left": slab(x0 - L.GUARD_T, x0, rail, L.RAIL_H + L.RAMP_T),
+        "rail-right": slab(x1, x1 + L.GUARD_T, rail, L.RAIL_H + L.RAMP_T),
+    }
+
+
+def box_obstacle(name: str, center_m, size_m, color, friction=None) -> dict:
+    attrs = {"world": "sim-world", "color": color}
+    if friction is not None:
+        attrs["static_friction"] = friction
+    return {
+        "name": name,
+        "api": "rdk:component:generic",
+        "model": "viam-labs:mujoco-sim:obstacle",
+        "frame": {"parent": "world", "translation": {k: round(v * 1000, 2) for k, v in zip("xyz", center_m)},
+                  "geometry": {"type": "box", **{k: round(v * 1000, 2) for k, v in zip("xyz", size_m)}}},
+        "attributes": attrs,
+    }
+
+
+def config_endless(mesh_base_url: str, module: str, mesh_version: str) -> dict:
+    """The shape-sorter-endless machine: the normal cell's arm and cameras, the board raised
+    on legs over a ramp, a guarded tray, two of each piece, and the endless model."""
+    cfg = config(mesh_base_url, module, mesh_version)
+    base, v = mesh_base_url.rstrip("/"), f"?v={mesh_version}"
+    rng = __import__("random").Random(0)
+    props = []
+    for name, (x, y) in zip(L.ENDLESS_PIECES, L.ENDLESS_SPAWNS):
+        kind = L.kind_of(name)
+        props.append({
+            "name": name, "type": "mesh", "mesh": f"{base}/{kind}.stl{v}",
+            "position": [x, y, round(L.STAND_Z, 4)], "orientation_wxyz": quat_z(rng.uniform(-180, 180)),
+            "mass": L.MASS, "color": L.COLORS[kind], "static_friction": L.PIECE_FRICTION_ENDLESS, "threshold": 0.05,
+        })
+    keep = [c for c in cfg["components"] if not c["name"].startswith("board-") and c["name"] != "sim-world"]
+    comps = [{"name": "sim-world", "api": "rdk:component:generic", "model": "viam-labs:mujoco-sim:world", "attributes": {"props": props}}]
+    comps += [c for c in keep if c["name"] == "table"]
+    for p in L.PIECES:
+        cx, cy = L.POCKETS[p]
+        comps.append({
+            "name": f"board-{p}", "api": "rdk:component:generic", "model": "viam-labs:mujoco-sim:obstacle",
+            "frame": {"parent": "world", "translation": {"x": round(cx * 1000, 2), "y": round(cy * 1000, 2), "z": round(L.ENDLESS_BOARD_BOTTOM * 1000, 2)}},
+            "attributes": {"world": "sim-world", "mesh": f"{base}/board-{p}.stl{v}", "threshold": L.BOARD_THRESHOLD, "color": L.BOARD_COLOR},
+        })
+    leg_h = L.ENDLESS_BOARD_BOTTOM - L.TABLE_TOP
+    for i, (x, y) in enumerate(L.LEGS):
+        comps.append(box_obstacle(f"leg-{i}", (x, y, L.TABLE_TOP + leg_h / 2), (L.LEG_W, L.LEG_W, leg_h), L.BOARD_COLOR))
+    for name in endless_meshes():
+        comps.append({
+            "name": name, "api": "rdk:component:generic", "model": "viam-labs:mujoco-sim:obstacle",
+            "frame": {"parent": "world", "translation": {"x": 0, "y": 0, "z": 0}},  # the mesh is in world coordinates
+            "attributes": {"world": "sim-world", "mesh": f"{base}/endless-{name}.stl{v}", "color": [0.55, 0.62, 0.75], "static_friction": L.RAMP_FRICTION},
+        })
+    x0, x1, y0, y1 = L.TRAY
+    gz = L.TABLE_TOP + L.GUARD_H / 2
+    comps.append(box_obstacle("guard-left", (x0 - L.GUARD_T / 2, (y0 + y1) / 2, gz), (L.GUARD_T, y1 - y0, L.GUARD_H), [0.55, 0.62, 0.75]))
+    comps.append(box_obstacle("guard-right", (x1 + L.GUARD_T / 2, (y0 + y1) / 2, gz), (L.GUARD_T, y1 - y0, L.GUARD_H), [0.55, 0.62, 0.75]))
+    comps.append(box_obstacle("guard-front", ((x0 + x1) / 2, y0 - L.GUARD_T / 2, gz), (x1 - x0 + 2 * L.GUARD_T, L.GUARD_T, L.GUARD_H), [0.55, 0.62, 0.75]))
+    comps += [c for c in keep if c["name"] != "table"]
+    cam = next(c for c in comps if c["name"] == "scene-cam")
+    cam["attributes"]["target"] = [0.5, 0.0, 0.12]
+    cfg["components"] = comps
+    for svc in cfg["services"]:
+        if svc["name"] == "simjam-test":
+            svc["model"] = f"{module}:endless"
+    return cfg
+
+
 def quat_z(deg: float) -> list[float]:
     h = math.radians(deg) / 2
     return [round(math.cos(h), 6), 0, 0, round(math.sin(h), 6)]
@@ -169,10 +248,16 @@ def main() -> None:
         tile_mesh(p).export(ROOT / "meshes" / f"board-{p}.stl")
         print(f"{p:10s} piece {len(m.faces):4d} faces, extents mm {np.round(m.extents * 1000, 1)}")
 
+    for name, m in endless_meshes().items():
+        m.export(ROOT / "meshes" / f"endless-{name}.stl")
+
     (ROOT / "machine-configs").mkdir(exist_ok=True)
     cfg = config(args.mesh_base_url, args.module, args.mesh_version)
     (ROOT / "machine-configs" / "mujoco.json").write_text(json.dumps(cfg, indent=2) + "\n")
     print(f"config: {len(cfg['components'])} components")
+    cfg = config_endless(args.mesh_base_url, args.module, args.mesh_version)
+    (ROOT / "machine-configs" / "mujoco-endless.json").write_text(json.dumps(cfg, indent=2) + "\n")
+    print(f"endless config: {len(cfg['components'])} components")
 
 
 if __name__ == "__main__":

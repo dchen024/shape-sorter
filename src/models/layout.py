@@ -78,3 +78,46 @@ def yaw_error_deg(yaw_deg: float, target_deg: float, symmetry: float | None) -> 
 
 def clearance(piece: str) -> float:
     return CLEAR_PLUS if piece == "plus" else CLEAR
+
+
+# ---- Endless mode (the shape-sorter-endless machine) ----
+# The same board raised on legs with its pockets cut through: a piece dropped in its
+# pocket falls onto a 30 degree, low-friction ramp under the board and slides into a
+# guarded tray in front, where the robot picks it again. Two of each shape share the
+# ramp's two lanes (one per column of pockets), so pieces can collide, tip and jam.
+ENDLESS_COPIES = 2
+ENDLESS_PIECES = [f"{kind}-{i}" for i in range(1, ENDLESS_COPIES + 1) for kind in PIECES]
+ENDLESS_POINTS = {"cylinder": 10, "rectangle": 15, "plus": 20, "triangle": 25}
+
+PIECE_FRICTION_ENDLESS = 0.3  # MuJoCo uses the larger of two frictions, so pieces must be slippery too
+RAMP_FRICTION = 0.05
+RAMP_DEG = 30.0  # steep enough that pieces slide down on their base instead of tumbling
+RAMP_X = (0.28, 0.72)
+RAMP_LOW_Y = 0.04  # the ramp meets the table here
+RAMP_HIGH_Y = 0.46  # past the back row of pockets
+RAMP_T = 0.010
+TRAY = (0.28, 0.72, -0.42, RAMP_LOW_Y)  # x0, x1, y0, y1 inside the guards
+GUARD_H = 0.060
+GUARD_T = 0.010
+RAIL_H = 0.060  # side rails along the ramp, this tall over its surface
+
+
+def ramp_z(y: float) -> float:
+    """The ramp's top surface height at y."""
+    import math
+    return TABLE_TOP + max(0.0, y - RAMP_LOW_Y) * math.tan(math.radians(RAMP_DEG))
+
+
+# A piece's top clears the board as it slides out from under the back row.
+ENDLESS_BOARD_BOTTOM = ramp_z(max(c[1] for c in POCKETS.values()) + 0.06) + BODY_H + 0.010
+ENDLESS_BOARD_TOP = ENDLESS_BOARD_BOTTOM + BOARD_H
+LEG_W = 0.020
+LEGS = [(x, y) for x in (0.34, 0.66) for y in (0.10, 0.42)]  # the board's corners, outside the lanes
+
+# Starting spots in the tray, clear of where the lanes deliver pieces (y ~ -0.05).
+ENDLESS_SPAWNS = [(x, y) for y in (-0.20, -0.33) for x in (0.32, 0.44, 0.56, 0.68)]
+
+
+def kind_of(piece: str) -> str:
+    """'triangle-2' -> 'triangle'; a plain kind maps to itself."""
+    return piece.split("-")[0]

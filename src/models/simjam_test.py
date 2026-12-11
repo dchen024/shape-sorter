@@ -122,6 +122,7 @@ class SimJamTest(Generic, EasyResource):
     MODEL: ClassVar[Model] = Model(ModelFamily("hackathons", "shape-sorter"), "simjam-test")
 
     world: GenericComponent
+    carry_mm: float = CARRY_MM
     arm: Arm
     gripper: Gripper
     gripper_name: str
@@ -146,6 +147,16 @@ class SimJamTest(Generic, EasyResource):
         self.gripper_name = str(a.get("gripper", "pick-gripper"))
         self.gripper = dependencies[Gripper.get_resource_name(self.gripper_name)]
         self.motion = dependencies[Motion.get_resource_name("builtin")]
+
+    # ---- hooks the endless model overrides ----
+
+    def kind(self, piece: str) -> str:
+        """The piece's shape: here every piece is its own shape."""
+        return piece
+
+    def release_bottom_mm(self) -> float:
+        """Where a released piece's bottom should be: a little into its pocket."""
+        return L.TABLE_TOP * 1000 + RELEASE_BOTTOM_MM
 
     # ---- sim helpers ----
 
@@ -205,14 +216,14 @@ class SimJamTest(Generic, EasyResource):
         """Grip `piece` by its top and lift it to carry height. Returns the wrist angle
         that held it, or None if no angle did. Checks the piece really rose, since
         the gripper can close on nothing and still report a grip."""
-        for theta in grasp_thetas(piece, p["yaw"]):
+        for theta in grasp_thetas(self.kind(piece), p["yaw"]):
             grip_mm = (p["z"] + L.BODY_H / 2) * 1000 - GRIP_BELOW_TOP_MM
             await self.gripper.open()
             await self.move(p["x"], p["y"], grip_mm + APPROACH_MM, theta, others)
             await self.move(p["x"], p["y"], grip_mm, theta, others)
             await self.gripper.grab()
             await asyncio.sleep(0.2)
-            await self.move(p["x"], p["y"], CARRY_MM, theta, others)
+            await self.move(p["x"], p["y"], self.carry_mm, theta, others)
             now = await self.pose(piece)
             if now["z"] > p["z"] + LIFTED_M:
                 return theta
@@ -229,7 +240,7 @@ class SimJamTest(Generic, EasyResource):
             return {"held": False}
         held = await self.pose(piece)
         # Where the piece really hangs: its top's height over the gripper frame, at carry height.
-        top_over_frame_mm = (held["z"] + L.BODY_H / 2) * 1000 - CARRY_MM
+        top_over_frame_mm = (held["z"] + L.BODY_H / 2) * 1000 - self.carry_mm
 
         # Carry it over the pocket and turn it to fit on the way (a wrist turn of +d turns the
         # piece by -d). Then line the piece itself up, not the gripper: a piece can hang off
@@ -237,12 +248,13 @@ class SimJamTest(Generic, EasyResource):
         # they close) or slip a little. Turn first, then shift the gripper by the piece's error.
         tx, ty = L.POCKETS[target]
         gx, gy = tx, ty
-        if target == piece:
+        lining_up = target == self.kind(piece)  # toddler mode drops a piece over the wrong pocket: no turn
+        if lining_up:
             theta -= turn_needed(target, held["yaw"])
-        await self.move(gx, gy, CARRY_MM, theta, others)
+        await self.move(gx, gy, self.carry_mm, theta, others)
         for _ in range(ALIGN_STEPS):
             now = await self.pose(piece)
-            turn = turn_needed(target, now["yaw"]) if target == piece else 0.0
+            turn = turn_needed(target, now["yaw"]) if lining_up else 0.0
             ex, ey = tx - now["x"], ty - now["y"]
             if abs(turn) > ALIGN_DEG:
                 theta -= turn
@@ -250,10 +262,10 @@ class SimJamTest(Generic, EasyResource):
                 gx, gy = gx + ex, gy + ey
             else:
                 break
-            await self.move(gx, gy, CARRY_MM, theta, others)
+            await self.move(gx, gy, self.carry_mm, theta, others)
         off_center_mm = math.hypot(tx - gx, ty - gy) * 1000  # how far the gripper sits off the pocket
 
-        release_mm = L.TABLE_TOP * 1000 + RELEASE_BOTTOM_MM + L.BODY_H * 1000 - top_over_frame_mm
+        release_mm = self.release_bottom_mm() + L.BODY_H * 1000 - top_over_frame_mm
         stalled = False
         try:
             await self.move(gx, gy, release_mm, theta, others, tries=1)
