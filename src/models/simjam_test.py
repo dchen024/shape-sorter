@@ -315,16 +315,19 @@ class SimJamTest(Generic, EasyResource):
         return {"reset": True, "seed": seed}
 
     async def run_task(self, command: Mapping[str, ValueTypes]) -> dict:
-        notes = []
+        notes, results = [], {}
         if command.get("toddler"):
+            # Jam the rectangle into the round hole, see it not fit, then fix it straight away:
+            # left on top of the board it blocks the round hole and the cylinder would end up on it.
             poses = {n: await self.pose(n) for n in L.PIECES}
             await self.pick_and_place("rectangle", "cylinder", poses)
             jammed = not self.seated("cylinder", await self.pose("rectangle"))
             notes.append("toddler: rectangle didn't fit the round hole" if jammed else "toddler: rectangle fit the round hole?!")
+            results["rectangle"] = await self.seat("rectangle")
 
-        results = {}
         for piece in L.PIECES:
-            results[piece] = await self.seat(piece)
+            if piece not in results:
+                results[piece] = await self.seat(piece)
 
         final = {n: await self.pose(n) for n in L.PIECES}
         in_place = [n for n in L.PIECES if self.seated(n, final[n])]

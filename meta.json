@@ -3,14 +3,14 @@
   "module_id": "hackathons:shape-sorter",
   "visibility": "public",
   "url": "https://github.com/dchen024/shape-sorter",
-  "description": "TODO: one sentence on what your simulation does.",
+  "description": "A UR5e with a 2F-85 sorts four shapes into their matching pockets on a board, then checks each one seated.",
   "markdown_link": "README.md",
   "models": [
     {
       "api": "rdk:service:generic",
       "model": "hackathons:shape-sorter:simjam-test",
       "markdown_link": "README.md",
-      "short_description": "Resets the scene and runs the task once."
+      "short_description": "Resets the shape sorter (seedable scatter) and runs it once: pass when all four shapes are seated, with a score."
     }
   ],
   "entrypoint": "dist/main",
